@@ -1,0 +1,11 @@
+.env
+.env.*
+credentials.json
+token.json
+Python314/
+__pycache__/
+*.pyc
+*.exe
+logs/
+out/
+backup_*/

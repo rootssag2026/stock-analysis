@@ -1,0 +1,876 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>台灣股票技術分析系統</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/date-fns@2.29.3/index.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Microsoft JhengHei', 'Arial', sans-serif;
+            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+            min-height: 100vh;
+            padding: 20px;
+            color: #333;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        header {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 15px;
+            padding: 25px;
+            margin-bottom: 30px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+        }
+
+        h1 {
+            color: #1e3c72;
+            font-size: 2.2rem;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .date-info {
+            color: #666;
+            font-size: 1rem;
+            margin-bottom: 20px;
+        }
+
+        .control-panel {
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+            margin-top: 20px;
+        }
+
+        button {
+            padding: 10px 20px;
+            font-size: 16px;
+            border: none;
+            border-radius: 8px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-weight: 600;
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        select {
+            padding: 10px 15px;
+            font-size: 16px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            background: white;
+            cursor: pointer;
+            transition: border-color 0.3s;
+        }
+
+        select:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .stock-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .stock-card {
+            background: white;
+            border-radius: 15px;
+            padding: 20px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.1);
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        .stock-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 30px rgba(0,0,0,0.15);
+        }
+
+        .stock-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #f0f0f0;
+        }
+
+        .stock-name {
+            font-size: 1.3rem;
+            font-weight: bold;
+            color: #2a5298;
+        }
+
+        .stock-code {
+            background: #667eea;
+            color: white;
+            padding: 5px 10px;
+            border-radius: 20px;
+            font-size: 0.9rem;
+        }
+
+        .price-info {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+
+        .price-item {
+            padding: 10px;
+            background: #f8f9fa;
+            border-radius: 8px;
+        }
+
+        .price-label {
+            font-size: 0.85rem;
+            color: #666;
+            margin-bottom: 5px;
+        }
+
+        .price-value {
+            font-size: 1.2rem;
+            font-weight: bold;
+        }
+
+        .price-up {
+            color: #ff4757;
+        }
+
+        .price-down {
+            color: #00b894;
+        }
+
+        .signal {
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 15px;
+            text-align: center;
+            font-weight: bold;
+        }
+
+        .signal-buy {
+            background: linear-gradient(135deg, #00b894, #00cec9);
+            color: white;
+        }
+
+        .signal-sell {
+            background: linear-gradient(135deg, #ff4757, #ff6348);
+            color: white;
+        }
+
+        .signal-hold {
+            background: linear-gradient(135deg, #fdcb6e, #f39c12);
+            color: white;
+        }
+
+        .technical-indicators {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            margin-top: 15px;
+        }
+
+        .indicator {
+            text-align: center;
+            padding: 8px;
+            background: #f0f0f0;
+            border-radius: 8px;
+        }
+
+        .indicator-label {
+            font-size: 0.75rem;
+            color: #666;
+            margin-bottom: 3px;
+        }
+
+        .indicator-value {
+            font-size: 1rem;
+            font-weight: bold;
+            color: #2a5298;
+        }
+
+        .chart-container {
+            background: white;
+            border-radius: 15px;
+            padding: 25px;
+            margin-bottom: 30px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.1);
+        }
+
+        .chart-title {
+            font-size: 1.5rem;
+            color: #2a5298;
+            margin-bottom: 20px;
+        }
+
+        .profit-summary {
+            background: white;
+            border-radius: 15px;
+            padding: 25px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.1);
+        }
+
+        .profit-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            margin-top: 20px;
+        }
+
+        .profit-item {
+            text-align: center;
+            padding: 15px;
+            background: linear-gradient(135deg, #f8f9fa, #e9ecef);
+            border-radius: 10px;
+        }
+
+        .profit-label {
+            font-size: 0.9rem;
+            color: #666;
+            margin-bottom: 10px;
+        }
+
+        .profit-value {
+            font-size: 1.8rem;
+            font-weight: bold;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 50px;
+            color: white;
+            font-size: 1.2rem;
+        }
+
+        .legend {
+            display: flex;
+            gap: 20px;
+            justify-content: center;
+            margin-top: 15px;
+            flex-wrap: wrap;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .legend-color {
+            width: 20px;
+            height: 3px;
+            border-radius: 2px;
+        }
+
+        @media (max-width: 768px) {
+            .stock-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .technical-indicators {
+                grid-template-columns: 1fr;
+            }
+
+            h1 {
+                font-size: 1.8rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>📈 台灣股票技術分析系統</h1>
+            <div class="date-info" id="dateInfo"></div>
+            
+            <div class="control-panel">
+                <select id="stockSelect">
+                    <option value="custom">自選股票組合</option>
+                    <option value="tech">科技股組合</option>
+                    <option value="finance">金融股組合</option>
+                    <option value="traditional">傳產股組合</option>
+                </select>
+                <button onclick="refreshData()">🔄 更新數據</button>
+                <button onclick="generateSignals()">📊 產生買賣訊號</button>
+                <button onclick="calculateProfit()">💰 計算收益</button>
+                <button onclick="exportData()">📥 匯出報告</button>
+            </div>
+        </header>
+
+        <div class="chart-container">
+            <h2 class="chart-title">📊 綜合技術分析圖表</h2>
+            <canvas id="mainChart"></canvas>
+            <div class="legend">
+                <div class="legend-item">
+                    <div class="legend-color" style="background: #2a5298;"></div>
+                    <span>股價</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background: #ff6348;"></div>
+                    <span>20日均線</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background: #00b894;"></div>
+                    <span>買入點</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background: #ff4757;"></div>
+                    <span>賣出點</span>
+                </div>
+            </div>
+        </div>
+
+        <div id="stockCards" class="stock-grid">
+            <div class="loading">載入中...</div>
+        </div>
+
+        <div class="profit-summary">
+            <h2 class="chart-title">💰 收益分析總覽</h2>
+            <div id="profitSummary" class="profit-grid">
+                <div class="profit-item">
+                    <div class="profit-label">總投資金額</div>
+                    <div class="profit-value" id="totalInvestment">-</div>
+                </div>
+                <div class="profit-item">
+                    <div class="profit-label">總獲利金額</div>
+                    <div class="profit-value" id="totalProfit" style="color: #00b894;">-</div>
+                </div>
+                <div class="profit-item">
+                    <div class="profit-label">平均報酬率</div>
+                    <div class="profit-value" id="avgReturn">-</div>
+                </div>
+                <div class="profit-item">
+                    <div class="profit-label">勝率</div>
+                    <div class="profit-value" id="winRate">-</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 模擬股票數據
+        const stockData = {
+            '2330': { name: '台積電', sector: 'tech' },
+            '2317': { name: '鴻海', sector: 'tech' },
+            '2454': { name: '聯發科', sector: 'tech' },
+            '2882': { name: '國泰金', sector: 'finance' },
+            '2881': { name: '富邦金', sector: 'finance' },
+            '2884': { name: '玉山金', sector: 'finance' },
+            '2301': { name: '光寶科', sector: 'tech' },
+            '1301': { name: '台塑', sector: 'traditional' }
+        };
+
+        let selectedStocks = ['2330', '2317', '2454', '2882', '2881'];
+        let stockPrices = {};
+        let chartInstance = null;
+
+        // 初始化
+        document.addEventListener('DOMContentLoaded', function() {
+            updateDateTime();
+            generateStockData();
+            renderStockCards();
+            renderMainChart();
+            setInterval(updateDateTime, 60000);
+        });
+
+        function updateDateTime() {
+            const now = new Date();
+            const dateStr = now.toLocaleDateString('zh-TW', {
+                year: 'numeric',
+                month: 'long',
+                day: 'numeric',
+                weekday: 'long'
+            });
+            const timeStr = now.toLocaleTimeString('zh-TW', {
+                hour: '2-digit',
+                minute: '2-digit'
+            });
+            document.getElementById('dateInfo').innerHTML = 
+                `📅 ${dateStr} | ⏰ ${timeStr} | 💹 台股交易時間: 09:00-13:30`;
+        }
+
+        function generateStockData() {
+            selectedStocks.forEach(code => {
+                const prices = [];
+                const volumes = [];
+                let basePrice = 100 + Math.random() * 500;
+                
+                // 產生60天的歷史數據
+                for (let i = 0; i < 60; i++) {
+                    const change = (Math.random() - 0.48) * basePrice * 0.03;
+                    basePrice += change;
+                    basePrice = Math.max(basePrice, 50); // 最低價格限制
+                    
+                    prices.push({
+                        date: new Date(Date.now() - (60 - i) * 24 * 60 * 60 * 1000),
+                        open: basePrice + (Math.random() - 0.5) * 5,
+                        high: basePrice + Math.random() * 8,
+                        low: basePrice - Math.random() * 8,
+                        close: basePrice,
+                        volume: Math.floor(Math.random() * 50000000)
+                    });
+                }
+                
+                stockPrices[code] = prices;
+            });
+        }
+
+        function calculate20MA(prices) {
+            const ma20 = [];
+            for (let i = 0; i < prices.length; i++) {
+                if (i < 19) {
+                    ma20.push(null);
+                } else {
+                    const sum = prices.slice(i - 19, i + 1).reduce((acc, p) => acc + p.close, 0);
+                    ma20.push(sum / 20);
+                }
+            }
+            return ma20;
+        }
+
+        function calculateRSI(prices, period = 14) {
+            const rsi = [];
+            let gains = 0;
+            let losses = 0;
+            
+            for (let i = 0; i < prices.length; i++) {
+                if (i < period) {
+                    rsi.push(null);
+                } else if (i === period) {
+                    for (let j = 1; j <= period; j++) {
+                        const change = prices[j].close - prices[j - 1].close;
+                        if (change > 0) gains += change;
+                        else losses -= change;
+                    }
+                    const avgGain = gains / period;
+                    const avgLoss = losses / period;
+                    const rs = avgGain / avgLoss;
+                    rsi.push(100 - (100 / (1 + rs)));
+                } else {
+                    const change = prices[i].close - prices[i - 1].close;
+                    const gain = change > 0 ? change : 0;
+                    const loss = change < 0 ? -change : 0;
+                    gains = (gains * (period - 1) + gain) / period;
+                    losses = (losses * (period - 1) + loss) / period;
+                    const rs = gains / losses;
+                    rsi.push(100 - (100 / (1 + rs)));
+                }
+            }
+            return rsi;
+        }
+
+        function generateBuySellSignals(code) {
+            const prices = stockPrices[code];
+            const ma20 = calculate20MA(prices);
+            const rsi = calculateRSI(prices);
+            const signals = [];
+            
+            let position = false;
+            let buyPrice = 0;
+            
+            for (let i = 21; i < prices.length - 1; i++) {
+                const currentPrice = prices[i].close;
+                const prevPrice = prices[i - 1].close;
+                const currentMA = ma20[i];
+                const prevMA = ma20[i - 1];
+                const currentRSI = rsi[i];
+                
+                // 買入訊號：價格突破20MA且RSI不過高
+                if (!position && prevPrice <= prevMA && currentPrice > currentMA && currentRSI < 70) {
+                    signals.push({
+                        type: 'buy',
+                        date: prices[i].date,
+                        price: currentPrice,
+                        reason: 'MA突破 + RSI適中'
+                    });
+                    position = true;
+                    buyPrice = currentPrice;
+                }
+                
+                // 賣出訊號：價格跌破20MA或獲利超過10%或RSI過高
+                if (position) {
+                    const profitRate = (currentPrice - buyPrice) / buyPrice;
+                    if (currentPrice < currentMA * 0.97 || profitRate > 0.1 || currentRSI > 80) {
+                        signals.push({
+                            type: 'sell',
+                            date: prices[i].date,
+                            price: currentPrice,
+                            profit: currentPrice - buyPrice,
+                            profitRate: profitRate,
+                            reason: currentRSI > 80 ? 'RSI超買' : (profitRate > 0.1 ? '獲利10%' : 'MA跌破')
+                        });
+                        position = false;
+                    }
+                }
+            }
+            
+            return signals;
+        }
+
+        function renderStockCards() {
+            const container = document.getElementById('stockCards');
+            container.innerHTML = '';
+            
+            selectedStocks.forEach(code => {
+                const stock = stockData[code];
+                const prices = stockPrices[code];
+                const latestPrice = prices[prices.length - 1].close;
+                const prevPrice = prices[prices.length - 2].close;
+                const change = latestPrice - prevPrice;
+                const changeRate = (change / prevPrice * 100).toFixed(2);
+                const ma20 = calculate20MA(prices);
+                const latestMA20 = ma20[ma20.length - 1];
+                const rsi = calculateRSI(prices);
+                const latestRSI = rsi[rsi.length - 1];
+                const signals = generateBuySellSignals(code);
+                
+                // 取得最近的買賣訊號
+                const lastBuySignal = signals.filter(s => s.type === 'buy').pop();
+                const lastSellSignal = signals.filter(s => s.type === 'sell').pop();
+                
+                // 判斷目前訊號
+                let currentSignal = 'hold';
+                let signalText = '持有觀望';
+                if (latestPrice > latestMA20 * 1.02 && latestRSI < 70) {
+                    currentSignal = 'buy';
+                    signalText = '買入訊號';
+                } else if (latestPrice < latestMA20 * 0.98 || latestRSI > 80) {
+                    currentSignal = 'sell';
+                    signalText = '賣出訊號';
+                }
+                
+                const card = document.createElement('div');
+                card.className = 'stock-card';
+                card.innerHTML = `
+                    <div class="stock-header">
+                        <span class="stock-name">${stock.name}</span>
+                        <span class="stock-code">${code}</span>
+                    </div>
+                    
+                    <div class="price-info">
+                        <div class="price-item">
+                            <div class="price-label">現價</div>
+                            <div class="price-value ${change >= 0 ? 'price-up' : 'price-down'}">
+                                $${latestPrice.toFixed(2)}
+                            </div>
+                        </div>
+                        <div class="price-item">
+                            <div class="price-label">漲跌幅</div>
+                            <div class="price-value ${change >= 0 ? 'price-up' : 'price-down'}">
+                                ${change >= 0 ? '+' : ''}${changeRate}%
+                            </div>
+                        </div>
+                        <div class="price-item">
+                            <div class="price-label">20MA</div>
+                            <div class="price-value">$${latestMA20.toFixed(2)}</div>
+                        </div>
+                        <div class="price-item">
+                            <div class="price-label">與MA差距</div>
+                            <div class="price-value">
+                                ${((latestPrice - latestMA20) / latestMA20 * 100).toFixed(2)}%
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="signal signal-${currentSignal}">
+                        ${signalText}
+                    </div>
+                    
+                    <div class="price-info">
+                        <div class="price-item">
+                            <div class="price-label">建議買入價</div>
+                            <div class="price-value price-down">
+                                $${(latestMA20 * 0.98).toFixed(2)}
+                            </div>
+                        </div>
+                        <div class="price-item">
+                            <div class="price-label">建議賣出價</div>
+                            <div class="price-value price-up">
+                                $${(latestMA20 * 1.05).toFixed(2)}
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="technical-indicators">
+                        <div class="indicator">
+                            <div class="indicator-label">RSI(14)</div>
+                            <div class="indicator-value">${latestRSI.toFixed(1)}</div>
+                        </div>
+                        <div class="indicator">
+                            <div class="indicator-label">成交量</div>
+                            <div class="indicator-value">${(prices[prices.length - 1].volume / 1000000).toFixed(1)}M</div>
+                        </div>
+                        <div class="indicator">
+                            <div class="indicator-label">訊號次數</div>
+                            <div class="indicator-value">${signals.length}</div>
+                        </div>
+                    </div>
+                    
+                    ${lastBuySignal ? `
+                        <div style="margin-top: 10px; padding: 10px; background: #e8f5e9; border-radius: 8px;">
+                            <div style="font-size: 0.85rem; color: #2e7d32;">
+                                最近買入: ${lastBuySignal.date.toLocaleDateString('zh-TW')} @ $${lastBuySignal.price.toFixed(2)}
+                            </div>
+                        </div>
+                    ` : ''}
+                    
+                    ${lastSellSignal ? `
+                        <div style="margin-top: 10px; padding: 10px; background: #ffebee; border-radius: 8px;">
+                            <div style="font-size: 0.85rem; color: #c62828;">
+                                最近賣出: ${lastSellSignal.date.toLocaleDateString('zh-TW')} @ $${lastSellSignal.price.toFixed(2)}
+                                <br>獲利: ${lastSellSignal.profitRate > 0 ? '+' : ''}${(lastSellSignal.profitRate * 100).toFixed(2)}%
+                            </div>
+                        </div>
+                    ` : ''}
+                `;
+                
+                container.appendChild(card);
+            });
+        }
+
+        function renderMainChart() {
+            const ctx = document.getElementById('mainChart').getContext('2d');
+            
+            // 準備圖表數據（使用第一支股票作為範例）
+            const code = selectedStocks[0];
+            const prices = stockPrices[code];
+            const ma20 = calculate20MA(prices);
+            const signals = generateBuySellSignals(code);
+            
+            const labels = prices.map(p => p.date.toLocaleDateString('zh-TW'));
+            const priceData = prices.map(p => p.close);
+            
+            // 準備買賣點數據
+            const buyPoints = new Array(prices.length).fill(null);
+            const sellPoints = new Array(prices.length).fill(null);
+            
+            signals.forEach(signal => {
+                const index = prices.findIndex(p => 
+                    p.date.toDateString() === signal.date.toDateString()
+                );
+                if (index !== -1) {
+                    if (signal.type === 'buy') {
+                        buyPoints[index] = signal.price;
+                    } else {
+                        sellPoints[index] = signal.price;
+                    }
+                }
+            });
+            
+            if (chartInstance) {
+                chartInstance.destroy();
+            }
+            
+            chartInstance = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [
+                        {
+                            label: `${stockData[code].name} 股價`,
+                            data: priceData,
+                            borderColor: '#2a5298',
+                            backgroundColor: 'rgba(42, 82, 152, 0.1)',
+                            borderWidth: 2,
+                            tension: 0.1
+                        },
+                        {
+                            label: '20日均線',
+                            data: ma20,
+                            borderColor: '#ff6348',
+                            backgroundColor: 'transparent',
+                            borderWidth: 2,
+                            borderDash: [5, 5],
+                            tension: 0.1
+                        },
+                        {
+                            label: '買入點',
+                            data: buyPoints,
+                            borderColor: '#00b894',
+                            backgroundColor: '#00b894',
+                            pointRadius: 8,
+                            pointHoverRadius: 10,
+                            showLine: false
+                        },
+                        {
+                            label: '賣出點',
+                            data: sellPoints,
+                            borderColor: '#ff4757',
+                            backgroundColor: '#ff4757',
+                            pointRadius: 8,
+                            pointHoverRadius: 10,
+                            showLine: false
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: false
+                        },
+                        tooltip: {
+                            mode: 'index',
+                            intersect: false,
+                            callbacks: {
+                                label: function(context) {
+                                    let label = context.dataset.label || '';
+                                    if (label) {
+                                        label += ': ';
+                                    }
+                                    if (context.parsed.y !== null) {
+                                        label += '$' + context.parsed.y.toFixed(2);
+                                    }
+                                    return label;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: false,
+                            ticks: {
+                                callback: function(value) {
+                                    return '$' + value.toFixed(0);
+                                }
+                            }
+                        },
+                        x: {
+                            display: true,
+                            ticks: {
+                                maxTicksLimit: 10
+                            }
+                        }
+                    }
+                }
+            });
+            
+            // 設定圖表高度
+            ctx.canvas.height = 400;
+        }
+
+        function calculateProfit() {
+            let totalInvestment = 0;
+            let totalProfit = 0;
+            let wins = 0;
+            let trades = 0;
+            
+            selectedStocks.forEach(code => {
+                const signals = generateBuySellSignals(code);
+                const sellSignals = signals.filter(s => s.type === 'sell');
+                
+                sellSignals.forEach(signal => {
+                    trades++;
+                    if (signal.profit > 0) wins++;
+                    totalProfit += signal.profit * 1000; // 假設每次買1000股
+                    totalInvestment += signal.price * 1000;
+                });
+            });
+            
+            const avgReturn = trades > 0 ? (totalProfit / totalInvestment * 100) : 0;
+            const winRate = trades > 0 ? (wins / trades * 100) : 0;
+            
+            document.getElementById('totalInvestment').textContent = 
+                '$' + totalInvestment.toLocaleString('zh-TW');
+            document.getElementById('totalProfit').textContent = 
+                '$' + totalProfit.toLocaleString('zh-TW');
+            document.getElementById('totalProfit').style.color = 
+                totalProfit >= 0 ? '#00b894' : '#ff4757';
+            document.getElementById('avgReturn').textContent = 
+                avgReturn.toFixed(2) + '%';
+            document.getElementById('avgReturn').style.color = 
+                avgReturn >= 0 ? '#00b894' : '#ff4757';
+            document.getElementById('winRate').textContent = 
+                winRate.toFixed(1) + '%';
+        }
+
+        function refreshData() {
+            generateStockData();
+            renderStockCards();
+            renderMainChart();
+            calculateProfit();
+        }
+
+        function generateSignals() {
+            renderStockCards();
+            renderMainChart();
+            calculateProfit();
+            alert('買賣訊號已更新！');
+        }
+
+        function exportData() {
+            let report = '台灣股票技術分析報告\n';
+            report += '=' .repeat(50) + '\n\n';
+            report += `產生時間: ${new Date().toLocaleString('zh-TW')}\n\n`;
+            
+            selectedStocks.forEach(code => {
+                const stock = stockData[code];
+                const signals = generateBuySellSignals(code);
+                report += `\n${stock.name} (${code})\n`;
+                report += '-'.repeat(30) + '\n';
+                
+                signals.forEach(signal => {
+                    if (signal.type === 'buy') {
+                        report += `買入: ${signal.date.toLocaleDateString('zh-TW')} @ $${signal.price.toFixed(2)}\n`;
+                    } else {
+                        report += `賣出: ${signal.date.toLocaleDateString('zh-TW')} @ $${signal.price.toFixed(2)} (獲利: ${(signal.profitRate * 100).toFixed(2)}%)\n`;
+                    }
+                });
+            });
+            
+            // 建立下載連結
+            const blob = new Blob([report], { type: 'text/plain;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `股票分析報告_${new Date().toISOString().split('T')[0]}.txt`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }
+
+        // 股票組合選擇
+        document.getElementById('stockSelect').addEventListener('change', function(e) {
+            switch(e.target.value) {
+                case 'tech':
+                    selectedStocks = ['2330', '2317', '2454', '2301'];
+                    break;
+                case 'finance':
+                    selectedStocks = ['2882', '2881', '2884'];
+                    break;
+                case 'traditional':
+                    selectedStocks = ['1301'];
+                    break;
+                default:
+                    selectedStocks = ['2330', '2317', '2454', '2882', '2881'];
+            }
+            refreshData();
+        });
+    </script>
+</body>
+</html>
